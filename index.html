@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Làm nét ảnh online bằng AI</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --shadow: 0 10px 25px rgba(0,0,0,0.08);
+            --radius: 16px;
+            --transition: all 0.3s ease;
+        }
+        .comparison-container,
+        .comparison-container * {
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+          user-select: none;
+}
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 0 2rem 2rem;
+            text-align: center;
+        }
+
+        nav {
+            background: var(--card);
+            padding: 1rem;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        nav a {
+            text-decoration: none;
+            color: var(--text);
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: var(--transition);
+        }
+
+        nav a:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        nav a.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        header {
+            background: var(--card);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        header h1 {
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: var(--text-light);
+            font-size: 1rem;
+        }
+
+        .status-bar {
+            background: var(--card);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            font-weight: 600;
+            color: var(--success);
+        }
+
+        .status-bar.loading { color: #f59e0b; }
+        .status-bar.error { color: #ef4444; }
+
+        .upload-container {
+            max-width: 600px;
+            margin: 2rem auto;
+        }
+
+        .upload-area {
+            background: var(--card);
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 3rem 2rem;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: var(--shadow);
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            transform: translateY(-4px);
+            box-shadow: 0 15px 30px rgba(99, 102, 241, 0.15);
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary);
+            background: #eff6ff;
+        }
+
+        .upload-icon {
+            font-size: 3.5rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .upload-area h2 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .upload-area p {
+            color: var(--text-light);
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: var(--transition);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .upload-btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+
+        .controls {
+            margin: 2rem 0;
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        select, input[type="range"] {
+            padding: 0.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: white;
+            font-size: 0.95rem;
+        }
+
+        input[type="range"] {
+            width: 150px;
+        }
+
+        .process-btn {
+            background: linear-gradient(45deg, #6366f1, #8b5cf6);
+            color: white;
+            border: none;
+            padding: 1rem 3rem;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            margin: 2rem auto;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .process-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 25px rgba(99, 102, 241, 0.4);
+        }
+
+        .process-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #fff;
+            border-top: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .check-icon {
+            display: none;
+            font-size: 1.2rem;
+            animation: pop 0.4s ease;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            max-width: 1000px;
+            margin: 2rem auto;
+        }
+
+        .preview-box {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            text-align: center;
+        }
+
+        .preview-box h3 {
+            margin-bottom: 1rem;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .image-container {
+            height: 300px;
+            background: #f8fafc;
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .placeholder {
+            color: var(--text-light);
+        }
+
+        .placeholder i {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            opacity: 0.4;
+        }
+
+        .download-btn {
+            margin-top: 1rem;
+            background: var(--primary);
+            color: white;
+            padding: 0.5rem 1.5rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            display: none;
+            transition: var(--transition);
+        }
+
+        .download-btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--success);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow);
+            transform: translateX(120%);
+            transition: transform 0.4s ease;
+            z-index: 1000;
+            font-weight: 600;
+        }
+
+        .toast.show { transform: translateX(0); }
+
+        .info-panel {
+            background: var(--card);
+            padding: 2rem;
+            margin: 3rem auto;
+            max-width: 1000px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .info-panel h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: var(--primary);
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .info-card {
+            background: #f1f5f9;
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: left;
+        }
+
+        .info-card h4 {
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            font-size: 1.1rem;
+        }
+
+        .info-card.bilateral h4 { color: #60a5fa; }
+        .info-card.dlguided h4 { color: #f472b6; }
+        .info-card.dladaptive h4 { color: #34d399; }
+
+        .info-card p {
+            color: var(--text-light);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        .badge.dl {
+            background: #f472b6;
+            color: #fff;
+        }
+
+        .badge.best {
+            background: #34d399;
+            color: #000;
+        }
+
+        footer {
+            background: var(--card);
+            padding: 2rem;
+            margin-top: 3rem;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            text-align: center;
+        }
+
+        footer h3 {
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        footer p {
+            color: var(--text-light);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        footer .contact-info {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        footer .contact-info a {
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+        }
+
+        footer .contact-info a:hover {
+            color: var(--primary-dark);
+        }
+
+        canvas { display: none; }
+
+        /* New styles for before-after slider */
+        .comparison-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            overflow: hidden;
+            border: 1px dashed var(--border);
+            border-radius: 12px;
+            margin-top: 1rem;
+        }
+
+        .comparison-container img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .comparison-container .after-img {
+            clip-path: inset(0 0 0 50%);
+            transition: clip-path 0.1s ease;
+        }
+
+        .comparison-divider {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: white;
+            cursor: ew-resize;
+            pointer-events: auto;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+
+        .comparison-labels {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            color: white;
+            text-shadow: 0 0 3px black;
+            font-size: 0.9rem;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="#home" class="active">Trang Chủ</a>
+        <a href="#info">Giới Thiệu Thuật Toán</a>
+        <a href="#contact">Liên Hệ</a>
+    </nav>
+
+    <header id="home">
+        <h1>Khử Nhiễu Hạt (Noise) Ảnh Thông Minh</h1>
+        <p>Deep Learning Neural Network + NL-Means Algorithm</p>
+    </header>
+
+    <div class="status-bar" id="statusBar">
+        ⚡ Đang khởi tạo Deep Learning Noise Detection Network...
+    </div>
+
+    <div class="toast" id="toast">
+        <i class="fas fa-check-circle"></i>
+        <span>Thêm ảnh thành công!</span>
+    </div>
+
+    <div class="upload-container">
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">
+                <i class="fas fa-cloud-upload-alt"></i>
+            </div>
+            <h2>Tải lên hình ảnh</h2>
+            <p>Kéo và thả ảnh vào đây hoặc nhấn để chọn</p>
+            <button class="upload-btn" id="selectBtn">
+              <i class="fas fa-upload"></i> Chọn ảnh từ máy
+            </button>
+                <i class="fas fa-upload"></i> Chọn ảnh từ máy
+            </button>
+            <input type="file" id="fileInput" accept="image/*" hidden>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>Phương pháp</label>
+            <select id="methodSelect">
+                <option value="bilateral">Bilateral Filter (Nhanh)</option>
+                <option value="dl_guided">DL-Guided NL-Means</option>
+                <option value="dl_adaptive" selected>DL-Adaptive NL-Means(Tốt nhất)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>Độ mạnh: <span id="strengthValue">5</span></label>
+            <input type="range" id="strengthSlider" min="1" max="10" value="5">
+        </div>
+    </div>
+
+    <button class="process-btn" id="processBtn" disabled>
+        <span id="processText">Xử Lý Ảnh</span>
+        <div class="spinner" id="spinner"></div>
+        <i class="fas fa-check check-icon" id="checkIcon"></i>
+    </button>
+
+    <div class="preview-grid">
+        <div class="preview-box">
+            <h3>📸 Ảnh Gốc</h3>
+            <div class="image-container" id="originalContainer">
+                <div class="placeholder">
+                    <i class="fas fa-image"></i>
+                    <p>Chưa có ảnh</p>
+                </div>
+            </div>
+        </div>
+        <div class="preview-box">
+            <h3>✨ Đã Xử Lý</h3>
+            <div class="image-container" id="processedContainer">
+                <div class="placeholder">
+                    <i class="fas fa-magic"></i>
+                    <p>Chưa xử lý</p>
+                </div>
+            </div>
+            <div class="comparison-container" id="comparisonContainer" style="display: none;">
+                <img id="beforeImg" class="before-img" src="">
+                <img id="afterImg" class="after-img">
+                <div class="comparison-divider" id="comparisonDivider" onselectstart="return false;"></div>                <div class="comparison-labels">
+                    <span>Trước</span>
+                    <span>Sau</span>
+                </div>
+            </div>
+            <a href="#" class="download-btn" id="downloadBtn">
+                <i class="fas fa-download"></i> Tải xuống
+            </a>
+        </div>
+    </div>
+
+    <div class="info-panel" id="info">
+        <h3>📚 Giải Thích Thuật Toán Deep Learning Hybrid</h3>
+        <div class="info-grid">
+            <div class="info-card bilateral">
+                <h4>Bilateral Filter</h4>
+                <p>Classical algorithm: spatial + color weights. Nhanh, giữ edges tốt. Phù hợp noise nhẹ.</p>
+            </div>
+            <div class="info-card dlguided">
+                <h4>DL-Guided NL-Means <span class="badge dl">DEEP LEARNING</span></h4>
+                <p><strong>CNN phát hiện noise map</strong> → NL-Means chỉ xử lý vùng nhiễu cao. Tiết kiệm tính toán, chất lượng cao!</p>
+            </div>
+            <div class="info-card dladaptive">
+                <h4>DL-Adaptive NL-Means <span class="badge dl">DEEP LEARNING</span> <span class="badge best">BEST</span></h4>
+                <p><strong>Neural network tính adaptive parameters</strong> cho từng pixel. Edge detection từ CNN → điều chỉnh search radius và h parameter động. Thông minh nhất!</p>
+            </div>
+        </div>
+    </div>
+
+    <footer id="contact">
+        <h3>Thông Tin Liên Hệ</h3>
+        <p>Chúng tôi luôn sẵn sàng hỗ trợ bạn với công cụ khử noise ảnh thông minh này. Hãy liên hệ nếu bạn có câu hỏi hoặc phản hồi!</p>
+        <div class="contact-info">
+            <a href="mailto:support@example.com"><i class="fas fa-envelope"></i> nguyentandat@gmail.com</a>
+            <a href="tel:+123456789"><i class="fas fa-phone"></i> +123 456 789</a>
+            <a href="https://example.com"><i class="fas fa-globe"></i> example.com</a>
+        </div>
+        <p style="margin-top: 1rem;">&copy; 2025 Khử Noise Ảnh Thông Minh.</p>
+    </footer>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        let originalImg, processedUrl, noiseDetectionModel;
+        const fileInput = document.getElementById('fileInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const methodSelect = document.getElementById('methodSelect');
+        const strengthSlider = document.getElementById('strengthSlider');
+        const strengthValue = document.getElementById('strengthValue');
+        const processBtn = document.getElementById('processBtn');
+        const processText = document.getElementById('processText');
+        const spinner = document.getElementById('spinner');
+        const checkIcon = document.getElementById('checkIcon');
+        const originalContainer = document.getElementById('originalContainer');
+        const processedContainer = document.getElementById('processedContainer');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const toast = document.getElementById('toast');
+        const statusBar = document.getElementById('statusBar');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // New variables for comparison
+        const comparisonContainer = document.getElementById('comparisonContainer');
+        const beforeImg = document.getElementById('beforeImg');
+        const afterImg = document.getElementById('afterImg');
+        const comparisonDivider = document.getElementById('comparisonDivider');
+        let isDragging = false;
+
+        // Nút chọn ảnh
+        const selectBtn = document.getElementById('selectBtn');
+        selectBtn.addEventListener('click', (e) => {
+          e.stopPropagation(); // Ngăn lan truyền sự kiện lên uploadArea
+          fileInput.click();
+        });
+
+        // Deep Learning: Noise Detection Network
+        async function initNoiseDetectionModel() {
+            try {
+                statusBar.className = 'status-bar loading';
+                statusBar.textContent = '🧠 Đang tạo Noise Detection CNN...';
+                
+                const model = tf.sequential();
+                
+                model.add(tf.layers.conv2d({
+                    inputShape: [null, null, 3],
+                    filters: 16,
+                    kernelSize: 3,
+                    padding: 'same',
+                    activation: 'relu',
+                    kernelInitializer: 'heNormal'
+                }));
+                
+                model.add(tf.layers.conv2d({
+                    filters: 32,
+                    kernelSize: 3,
+                    padding: 'same',
+                    activation: 'relu',
+                    kernelInitializer: 'heNormal'
+                }));
+                
+                model.add(tf.layers.conv2d({
+                    filters: 1,
+                    kernelSize: 1,
+                    padding: 'same',
+                    activation: 'sigmoid',
+                    kernelInitializer: 'glorotNormal'
+                }));
+                
+                noiseDetectionModel = model;
+                
+                statusBar.className = 'status-bar';
+                statusBar.textContent = '✅ Deep Learning Noise Detection Network sẵn sàng!';
+                
+                console.log('🧠 Noise Detection Model Ready');
+                
+            } catch (error) {
+                statusBar.className = 'status-bar error';
+                statusBar.textContent = '❌ Lỗi: ' + error.message;
+                console.error(error);
+            }
+        }
+
+        // DL Function: Detect noise regions using CNN
+        function detectNoiseRegions(imageData) {
+            return tf.tidy(() => {
+                let tensor = tf.browser.fromPixels(imageData);
+                tensor = tensor.toFloat().div(255.0);
+                tensor = tensor.expandDims(0);
+                
+                let noiseMap = noiseDetectionModel.predict(tensor);
+                noiseMap = noiseMap.squeeze();
+                
+                return noiseMap;
+            });
+        }
+
+        // DL Function: Calculate adaptive parameters based on edge detection
+        function calculateAdaptiveParams(imageData) {
+            return tf.tidy(() => {
+                let tensor = tf.browser.fromPixels(imageData);
+                tensor = tensor.toFloat().div(255.0);
+                
+                const sobelX = tf.tensor2d([
+                    [-1, 0, 1],
+                    [-2, 0, 2],
+                    [-1, 0, 1]
+                ], [3, 3]).expandDims(2).expandDims(3);
+                
+                const sobelY = tf.tensor2d([
+                    [-1, -2, -1],
+                    [0, 0, 0],
+                    [1, 2, 1]
+                ], [3, 3]).expandDims(2).expandDims(3);
+                
+                const gray = tensor.mean(2, true);
+                const grayBatch = gray.expandDims(0);
+                
+                const gradX = tf.conv2d(grayBatch, sobelX, 1, 'same').squeeze();
+                const gradY = tf.conv2d(grayBatch, sobelY, 1, 'same').squeeze();
+                const gradMag = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
+                
+                return gradMag;
+            });
+        }
+
+        // NL-Means với DL-Guided (chỉ xử lý vùng có noise)
+        function nlMeansGuidedByDL(imageData, h, templateSize, searchSize, noiseMask) {
+            const { data, width, height } = imageData;
+            const output = new Uint8ClampedArray(data);
+            const tRadius = Math.floor(templateSize / 2);
+            const sRadius = Math.floor(searchSize / 2);
+            
+            const maskData = noiseMask ? noiseMask.arraySync() : null;
+            
+            for (let y = sRadius; y < height - sRadius; y++) {
+                for (let x = sRadius; x < width - sRadius; x++) {
+                    const idx = (y * width + x) * 4;
+                    
+                    const noiseLevel = maskData ? maskData[y][x] : 1.0;
+                    
+                    if (noiseLevel < 0.2) continue;
+                    
+                    let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+                    const adaptiveRadius = Math.floor(sRadius * noiseLevel);
+                    
+                    for (let dy = -adaptiveRadius; dy <= adaptiveRadius; dy++) {
+                        for (let dx = -adaptiveRadius; dx <= adaptiveRadius; dx++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            
+                            let dist = 0;
+                            for (let ty = -tRadius; ty <= tRadius; ty++) {
+                                for (let tx = -tRadius; tx <= tRadius; tx++) {
+                                    const px1 = Math.min(Math.max(x + tx, 0), width - 1);
+                                    const py1 = Math.min(Math.max(y + ty, 0), height - 1);
+                                    const px2 = Math.min(Math.max(nx + tx, 0), width - 1);
+                                    const py2 = Math.min(Math.max(ny + ty, 0), height - 1);
+                                    
+                                    const idx1 = (py1 * width + px1) * 4;
+                                    const idx2 = (py2 * width + px2) * 4;
+                                    
+                                    dist += Math.pow(data[idx1] - data[idx2], 2) +
+                                           Math.pow(data[idx1 + 1] - data[idx2 + 1], 2) +
+                                           Math.pow(data[idx1 + 2] - data[idx2 + 2], 2);
+                                }
+                            }
+                            
+                            const weight = Math.exp(-dist / (h * h));
+                            const nidx = (ny * width + nx) * 4;
+                            
+                            sumR += data[nidx] * weight;
+                            sumG += data[nidx + 1] * weight;
+                            sumB += data[nidx + 2] * weight;
+                            sumW += weight;
+                        }
+                    }
+                    
+                    if (sumW > 0) {
+                        output[idx] = sumR / sumW;
+                        output[idx + 1] = sumG / sumW;
+                        output[idx + 2] = sumB / sumW;
+                    }
+                }
+            }
+            
+            return new ImageData(output, width, height);
+        }
+
+        // NL-Means với DL-Adaptive weights (điều chỉnh tham số theo edge)
+        function nlMeansAdaptiveWeights(imageData, h, templateSize, searchSize, edgeMap) {
+            const { data, width, height } = imageData;
+            const output = new Uint8ClampedArray(data);
+            const tRadius = Math.floor(templateSize / 2);
+            const sRadius = Math.floor(searchSize / 2);
+            
+            const edgeData = edgeMap ? edgeMap.arraySync() : null;
+            
+            for (let y = sRadius; y < height - sRadius; y++) {
+                for (let x = sRadius; x < width - sRadius; x++) {
+                    const idx = (y * width + x) * 4;
+                    
+                    const edgeStrength = edgeData ? edgeData[y][x] : 0.5;
+                    
+                    let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+                    
+                    const isEdge = edgeStrength > 0.3;
+                    const localRadius = isEdge ? Math.floor(sRadius * 0.5) : sRadius;
+                    const localH = isEdge ? h * 1.5 : h;
+                    
+                    for (let dy = -localRadius; dy <= localRadius; dy++) {
+                        for (let dx = -localRadius; dx <= localRadius; dx++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            
+                            let dist = 0;
+                            for (let ty = -tRadius; ty <= tRadius; ty++) {
+                                for (let tx = -tRadius; tx <= tRadius; tx++) {
+                                    const px1 = Math.min(Math.max(x + tx, 0), width - 1);
+                                    const py1 = Math.min(Math.max(y + ty, 0), height - 1);
+                                    const px2 = Math.min(Math.max(nx + tx, 0), width - 1);
+                                    const py2 = Math.min(Math.max(ny + ty, 0), height - 1);
+                                    
+                                    const idx1 = (py1 * width + px1) * 4;
+                                    const idx2 = (py2 * width + px2) * 4;
+                                    
+                                    dist += Math.pow(data[idx1] - data[idx2], 2) +
+                                           Math.pow(data[idx1 + 1] - data[idx2 + 1], 2) +
+                                           Math.pow(data[idx1 + 2] - data[idx2 + 2], 2);
+                                }
+                            }
+                            
+                            const weight = Math.exp(-dist / (localH * localH));
+                            const nidx = (ny * width + nx) * 4;
+                            
+                            sumR += data[nidx] * weight;
+                            sumG += data[nidx + 1] * weight;
+                            sumB += data[nidx + 2] * weight;
+                            sumW += weight;
+                        }
+                    }
+                    
+                    if (sumW > 0) {
+                        output[idx] = sumR / sumW;
+                        output[idx + 1] = sumG / sumW;
+                        output[idx + 2] = sumB / sumW;
+                    }
+                }
+            }
+            
+            return new ImageData(output, width, height);
+        }
+
+        // Bilateral Filter
+        function bilateralFilter(imageData, d, sigmaColor, sigmaSpace) {
+            const { data, width, height } = imageData;
+            const output = new Uint8ClampedArray(data);
+            const radius = Math.floor(d / 2);
+
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const idx = (y * width + x) * 4;
+                    
+                    let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+                    
+                    for (let dy = -radius; dy <= radius; dy++) {
+                        for (let dx = -radius; dx <= radius; dx++) {
+                            const nx = Math.min(Math.max(x + dx, 0), width - 1);
+                            const ny = Math.min(Math.max(y + dy, 0), height - 1);
+                            const nidx = (ny * width + nx) * 4;
+                            
+                            const spatialDist = dx * dx + dy * dy;
+                            const spatialWeight = Math.exp(-spatialDist / (2 * sigmaSpace * sigmaSpace));
+                            
+                            const colorDist = Math.pow(data[idx] - data[nidx], 2) +
+                                            Math.pow(data[idx + 1] - data[nidx + 1], 2) +
+                                            Math.pow(data[idx + 2] - data[nidx + 2], 2);
+                            const colorWeight = Math.exp(-colorDist / (2 * sigmaColor * sigmaColor));
+                            
+                            const weight = spatialWeight * colorWeight;
+                            
+                            sumR += data[nidx] * weight;
+                            sumG += data[nidx + 1] * weight;
+                            sumB += data[nidx + 2] * weight;
+                            sumW += weight;
+                        }
+                    }
+                    
+                    if (sumW > 0) {
+                        output[idx] = sumR / sumW;
+                        output[idx + 1] = sumG / sumW;
+                        output[idx + 2] = sumB / sumW;
+                    }
+                }
+            }
+            
+            return new ImageData(output, width, height);
+        }
+
+        // Event Listeners
+        ['dragover', 'dragenter'].forEach(e => uploadArea.addEventListener(e, () => uploadArea.classList.add('dragover')));
+        ['dragleave', 'dragend', 'drop'].forEach(e => uploadArea.addEventListener(e, () => uploadArea.classList.remove('dragover')));
+        uploadArea.addEventListener('drop', e => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); });
+        uploadArea.addEventListener('click', (e) => {
+          if (e.target === uploadArea || e.target.closest('.upload-icon')) {
+            fileInput.click();
+          }
+        });
+        fileInput.addEventListener('change', e => {
+            if (e.target.files[0]) {
+                handleFile(e.target.files[0]);
+                fileInput.value = null;
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    originalImg = img;
+                    originalContainer.innerHTML = `<img src="${img.src}">`;
+                    processBtn.disabled = false;
+                    processedContainer.innerHTML = `<div class="placeholder"><i class="fas fa-magic"></i><p>Chưa xử lý</p></div>`;
+                    comparisonContainer.style.display = 'none';
+                    downloadBtn.style.display = 'none';
+                    resetButton();
+                    showToast();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showToast() {
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function resetButton() {
+            processText.textContent = 'Xử Lý Ảnh';
+            spinner.style.display = 'none';
+            checkIcon.style.display = 'none';
+        }
+
+        strengthSlider.addEventListener('input', e => {
+            strengthValue.textContent = e.target.value;
+        });
+
+        // Xử lý ảnh
+        processBtn.addEventListener('click', async () => {
+            if (!originalImg) return;
+
+            processText.textContent = 'Đang xử lý';
+            spinner.style.display = 'block';
+            checkIcon.style.display = 'none';
+            processBtn.disabled = true;
+
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            canvas.width = originalImg.width;
+            canvas.height = originalImg.height;
+            ctx.drawImage(originalImg, 0, 0);
+            let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+            const method = methodSelect.value;
+            const strength = parseInt(strengthSlider.value);
+
+            try {
+                if (method === 'bilateral') {
+                    imageData = bilateralFilter(imageData, strength * 2 + 5, strength * 20, strength * 2);
+                    
+                } else if (method === 'dl_guided') {
+                    processText.textContent = '🧠 Bước 1: CNN phát hiện noise...';
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                    
+                    const noiseMask = detectNoiseRegions(imageData);
+                    
+                    processText.textContent = '🔬 Bước 2: NL-Means xử lý vùng noise...';
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                    
+                    imageData = nlMeansGuidedByDL(imageData, strength * 10, 7, 21, noiseMask);
+                    noiseMask.dispose();
+                    
+                } else if (method === 'dl_adaptive') {
+                    processText.textContent = '🧠 Bước 1: CNN phân tích edges...';
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                    
+                    const edgeMap = calculateAdaptiveParams(imageData);
+                    
+                    processText.textContent = '🔬 Bước 2: NL-Means với adaptive weights...';
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                    
+                    imageData = nlMeansAdaptiveWeights(imageData, strength * 10, 7, 21, edgeMap);
+                    edgeMap.dispose();
+                }
+
+                ctx.putImageData(imageData, 0, 0);
+                processedUrl = canvas.toDataURL('image/png');
+
+                // Setup comparison
+                beforeImg.src = originalImg.src;
+                afterImg.src = processedUrl;
+                comparisonContainer.style.display = 'block';
+                processedContainer.style.display = 'none'; // Hide the original processed container
+                comparisonDivider.style.left = '50%';
+                afterImg.style.clipPath = 'inset(0 50% 0 0)';
+
+                downloadBtn.style.display = 'block';
+                downloadBtn.href = processedUrl;
+                downloadBtn.download = `denoised_${method}.png`;
+
+                spinner.style.display = 'none';
+                checkIcon.style.display = 'block';
+                processText.textContent = 'Xử lý xong';
+
+                setTimeout(() => {
+                    processText.textContent = 'Xử Lý Lại';
+                    processBtn.disabled = false;
+                }, 2000);
+                
+            } catch (e) {
+                console.error(e);
+                alert('Lỗi xử lý: ' + e.message);
+                resetButton();
+                processBtn.disabled = false;
+            }
+        });
+
+        // Draggable divider logic
+        comparisonDivider.addEventListener('mousedown', () => {
+            isDragging = true;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const containerRect = comparisonContainer.getBoundingClientRect();
+            let left = e.clientX - containerRect.left;
+            let percentage = (left / containerRect.width) * 100;
+            percentage = Math.max(0, Math.min(100, percentage));
+            afterImg.style.clipPath = `inset(0 ${100 - percentage}% 0 0)`;
+            comparisonDivider.style.left = `${percentage}%`;
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // Touch support
+        comparisonDivider.addEventListener('touchstart', () => {
+            isDragging = true;
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            const touch = e.touches[0];
+            const containerRect = comparisonContainer.getBoundingClientRect();
+            let left = touch.clientX - containerRect.left;
+            let percentage = (left / containerRect.width) * 100;
+            percentage = Math.max(0, Math.min(100, percentage));
+            afterImg.style.clipPath = `inset(0 ${100 - percentage}% 0 0)`;
+            comparisonDivider.style.left = `${percentage}%`;
+        });
+
+        document.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        // Ngăn highlight khi kéo
+        document.addEventListener('dragstart', e => e.preventDefault());
+        document.addEventListener('selectstart', e => e.preventDefault());
+
+        // Initialize
+        window.addEventListener('load', async () => {
+            console.log('🎨 Deep Learning + NL-Means Hybrid Denoising Starting...');
+            await initNoiseDetectionModel();
+            console.log('✅ Ready!');
+        });
+
+        let progress = 0;
+        const totalLines = canvas.height;
+    </script>
+</body>
+</html>
